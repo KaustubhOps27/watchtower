@@ -1,0 +1,555 @@
+{
+  "name": "Competitor & Price Watchtower - Weekly Brief",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "weeks",
+              "triggerAtDay": [
+                1
+              ],
+              "triggerAtHour": 8
+            }
+          ]
+        }
+      },
+      "id": "6dcfec43-ecd7-41a4-9d2e-567bbe1d7e03",
+      "name": "Weekly Schedule",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        -656,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "1Tx3XmnPbLxNlCgs9_eWz9-wqr7bo9RFn6qy8Z6CeyfM",
+          "mode": "list",
+          "cachedResultName": "Watchtower",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1Tx3XmnPbLxNlCgs9_eWz9-wqr7bo9RFn6qy8Z6CeyfM/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 707716211,
+          "mode": "list",
+          "cachedResultName": "watched_target",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1Tx3XmnPbLxNlCgs9_eWz9-wqr7bo9RFn6qy8Z6CeyfM/edit#gid=707716211"
+        },
+        "options": {}
+      },
+      "id": "1fda86a8-7e6e-4d05-80d3-8e03d9bfcb64",
+      "name": "Get Targets",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        -432,
+        0
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "kRcYBUesFEiXSyTl",
+          "name": "TEST"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "1Tx3XmnPbLxNlCgs9_eWz9-wqr7bo9RFn6qy8Z6CeyfM",
+          "mode": "list",
+          "cachedResultName": "Watchtower",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1Tx3XmnPbLxNlCgs9_eWz9-wqr7bo9RFn6qy8Z6CeyfM/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "change_events",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1Tx3XmnPbLxNlCgs9_eWz9-wqr7bo9RFn6qy8Z6CeyfM/edit#gid=0"
+        },
+        "options": {}
+      },
+      "id": "a12f38dc-0b0a-4817-8a0a-325808d81508",
+      "name": "Get Change Events",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        -208,
+        0
+      ],
+      "alwaysOutputData": true,
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "kRcYBUesFEiXSyTl",
+          "name": "TEST"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const targets = $('Get Targets').all().map(i => i.json).filter(t => t && t.id);\nconst targetMap = Object.fromEntries(targets.map(t => [String(t.id), t]));\n\nconst sevenDaysAgo = Date.now() - 7 * 24 * 60 * 60 * 1000;\nconst rawEvents =$input.all().map(i => i.json).filter(e => e && e.id);\n\nconst recent = rawEvents\n  .filter(e => {\n    const validStatus = e.alert_status === 'queued_weekly' || e.alert_status === 'instant_sent';\n    const ts = new Date(e.created_at).getTime();\n    return validStatus && !Number.isNaN(ts) && ts >= sevenDaysAgo;\n  })\n  .map(e => {\n    const target = targetMap[String(e.target_id)] || {};\n    return {\n      id: e.id,\n      competitor_name: target.competitor_name || `Target #${e.target_id}`,\n      page_type: target.page_type || 'page',\n      url: target.url || '',\n      category: e.category,\n      severity: Number(e.severity) || 0,\n      headline: e.headline,\n      why_it_matters: e.why_it_matters,\n      recommended_action: e.recommended_action,\n      alert_status: e.alert_status,\n      created_at: e.created_at\n    };\n  })\n  .sort((a, b) => b.severity - a.severity);\n\nconst queuedIds = recent\n  .filter(e => e.alert_status === 'queued_weekly')\n  .map(e => e.id);\n\nreturn [{\n  json: {\n    has_events: recent.length > 0,\n    count: recent.length,\n    queued_ids: queuedIds,\n    events_json: JSON.stringify(recent, null, 2)\n  }\n}];"
+      },
+      "id": "1131886a-cbc6-47f7-912f-5bcfeae8b08f",
+      "name": "Prepare Weekly Digest",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        16,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 1
+          },
+          "conditions": [
+            {
+              "id": "cond-has-events",
+              "leftValue": "={{ $json.has_events }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "aaf055c1-6058-4b01-8a01-97e0247e97a9",
+      "name": "If Events Exist",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        224,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=You are a senior competitive intelligence analyst. Analyze the competitor changes from the past 7 days below.\nReturn 2-3 concise bullets for executive_summary and 3 concrete action items for top_priorities.\nDo not mention missing data or empty sections.\n\nCHANGE EVENTS JSON:\n{{ $json.events_json }}",
+        "hasOutputParser": true
+      },
+      "id": "b1e4b0bb-bbba-44c7-a14a-ece95b831d44",
+      "name": "Basic LLM Chain",
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.4,
+      "position": [
+        464,
+        -96
+      ]
+    },
+    {
+      "parameters": {
+        "sendTo": "kaustubhnikam2710@gmail.com",
+        "subject": "=📊 Weekly Competitor Watchtower Brief ({{ $('Prepare Weekly Digest').item.json.count }} Updates)",
+        "message": "={{ $json.html }}",
+        "options": {
+          "appendAttribution": false
+        }
+      },
+      "id": "1768f6d3-7305-4dbb-b4de-c2a425cfdcf0",
+      "name": "Send Weekly Brief",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.1,
+      "position": [
+        1008,
+        -96
+      ],
+      "webhookId": "58337901-e05f-4dd9-9994-dd797caa4643",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "FQhM33z1nX1iwAwr",
+          "name": "TEST"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const ids = $('Prepare Weekly Digest').item.json.queued_ids || [];\nreturn ids.map(id => ({ json: { id } }));"
+      },
+      "id": "4f3cf4a4-e2f7-4d0e-b0c3-2ff22a758567",
+      "name": "Split Queued IDs",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1232,
+        -96
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "documentId": {
+          "__rl": true,
+          "value": "1Tx3XmnPbLxNlCgs9_eWz9-wqr7bo9RFn6qy8Z6CeyfM",
+          "mode": "list",
+          "cachedResultName": "Watchtower",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1Tx3XmnPbLxNlCgs9_eWz9-wqr7bo9RFn6qy8Z6CeyfM/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "change_events",
+          "mode": "name"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "id": "={{ $json.id }}",
+            "alert_status": "weekly_sent"
+          },
+          "matchingColumns": [
+            "id"
+          ],
+          "schema": [
+            {
+              "id": "id",
+              "displayName": "id",
+              "required": false,
+              "defaultMatch": true,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "target_id",
+              "displayName": "target_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "prev_snapshot_id",
+              "displayName": "prev_snapshot_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "curr_snapshot_id",
+              "displayName": "curr_snapshot_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "raw_diff",
+              "displayName": "raw_diff",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "category",
+              "displayName": "category",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "severity",
+              "displayName": "severity",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "headline",
+              "displayName": "headline",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "why_it_matters",
+              "displayName": "why_it_matters",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "recommended_action",
+              "displayName": "recommended_action",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "alert_status",
+              "displayName": "alert_status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "created_at",
+              "displayName": "created_at",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "row_number",
+              "displayName": "row_number",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true,
+              "readOnly": true,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "id": "2330668a-1f7a-4d2b-addb-6a58841cc436",
+      "name": "Mark Weekly Sent",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        1456,
+        -96
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "kRcYBUesFEiXSyTl",
+          "name": "TEST"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "model": "llama3.1:latest",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmOllama",
+      "typeVersion": 1,
+      "position": [
+        400,
+        112
+      ],
+      "id": "dec11fe3-0ebb-456e-b82b-ab49a06100e9",
+      "name": "Ollama Model",
+      "credentials": {
+        "ollamaApi": {
+          "id": "lEPswd5nv05WrIcp",
+          "name": "Ollama account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "schemaType": "manual",
+        "inputSchema": "{\n  \"type\": \"object\",\n  \"properties\": {\n    \"executive_summary\": {\n      \"type\": \"array\",\n      \"items\": { \"type\": \"string\" }\n    },\n    \"top_priorities\": {\n      \"type\": \"array\",\n      \"items\": { \"type\": \"string\" }\n    }\n  },\n  \"required\": [\"executive_summary\", \"top_priorities\"]\n}"
+      },
+      "type": "@n8n/n8n-nodes-langchain.outputParserStructured",
+      "typeVersion": 1.3,
+      "position": [
+        592,
+        112
+      ],
+      "id": "f0d331d4-7d1f-4205-b43b-652f5ed8082f",
+      "name": "Structured Output Parser"
+    },
+    {
+      "parameters": {
+        "jsCode": "const ai = $input.first().json.output || {};\nconst events = JSON.parse($('Prepare Weekly Digest').item.json.events_json || '[]');\n\nconst esc = (str) => String(str || '')\n  .replace(/&/g, '&amp;')\n  .replace(/</g, '&lt;')\n  .replace(/>/g, '&gt;');\n\nconst summaryItems = (ai.executive_summary || [])\n  .map(item => `<li>${esc(item)}</li>`)\n  .join('');\n\nconst priorityItems = (ai.top_priorities || [])\n  .map(item => `<li>${esc(item)}</li>`)\n  .join('');\n\nconst eventCards = events.map(e => `\n  <div style=\"margin-bottom: 16px; padding: 12px; border-left: 4px solid ${e.severity >= 8 ? '#dc2626' : '#2563eb'}; background: #f9fafb;\">\n    <p style=\"margin: 0 0 6px 0;\"><strong>${esc(e.competitor_name)} — ${esc(e.headline)}</strong> (Severity: ${e.severity}/10 | ${esc(e.category)})</p>\n    <ul style=\"margin: 0; padding-left: 18px;\">\n      <li><strong>Why it matters:</strong> ${esc(e.why_it_matters)}</li>\n      <li><strong>Recommended action:</strong> ${esc(e.recommended_action)}</li>\n      <li><strong>Source:</strong> <a href=\"${esc(e.url)}\">${esc(e.url)}</a></li>\n    </ul>\n  </div>\n`).join('');\n\nconst html = `\n  <div style=\"font-family: Arial, sans-serif; color: #111827; line-height: 1.5; max-width: 640px;\">\n    <h2 style=\"margin-bottom: 4px;\">Weekly Competitor Watchtower Brief</h2>\n    <p style=\"color: #4b5563; margin-top: 0;\">${events.length} update(s) tracked over the past 7 days</p>\n\n    <h3>Executive Summary</h3>\n    <ul>${summaryItems}</ul>\n\n    <h3>Competitor Breakdown</h3>\n    ${eventCards}\n\n    <h3>Top 3 Priorities This Week</h3>\n    <ol>${priorityItems}</ol>\n  </div>\n`;\n\nreturn [{ json: { html } }];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        816,
+        -96
+      ],
+      "id": "0a02d4d4-8528-4a25-b56e-5c0b6134e08a",
+      "name": "Build HTML to Email"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Weekly Schedule": {
+      "main": [
+        [
+          {
+            "node": "Get Targets",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Targets": {
+      "main": [
+        [
+          {
+            "node": "Get Change Events",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Change Events": {
+      "main": [
+        [
+          {
+            "node": "Prepare Weekly Digest",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare Weekly Digest": {
+      "main": [
+        [
+          {
+            "node": "If Events Exist",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If Events Exist": {
+      "main": [
+        [
+          {
+            "node": "Basic LLM Chain",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Basic LLM Chain": {
+      "main": [
+        [
+          {
+            "node": "Build HTML to Email",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send Weekly Brief": {
+      "main": [
+        [
+          {
+            "node": "Split Queued IDs",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Split Queued IDs": {
+      "main": [
+        [
+          {
+            "node": "Mark Weekly Sent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ollama Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Basic LLM Chain",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Structured Output Parser": {
+      "ai_outputParser": [
+        [
+          {
+            "node": "Basic LLM Chain",
+            "type": "ai_outputParser",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build HTML to Email": {
+      "main": [
+        [
+          {
+            "node": "Send Weekly Brief",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "availableInMCP": true
+  },
+  "versionId": "059aba16-d3cd-4c93-991e-45d7b7ebfc79",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "52f60827830c685e692e7ac1a41f92d4b090b0b114e6156a09cdf67688370a0d"
+  },
+  "nodeGroups": [],
+  "id": "PJ2ycKrlgrPUueyM",
+  "tags": []
+}

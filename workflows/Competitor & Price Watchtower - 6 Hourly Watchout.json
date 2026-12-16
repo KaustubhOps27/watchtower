@@ -1,0 +1,1436 @@
+{
+  "name": "Competitor & Price Watchtower - 6 Hourly Watchout",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "hours",
+              "hoursInterval": 6
+            }
+          ]
+        }
+      },
+      "id": "233a9e8f-1614-4b97-94ae-a8c63d907811",
+      "name": "Schedule Trigger",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        -512,
+        1680
+      ]
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "id": "02fad6ee-991e-417f-a272-76f1dc30640a",
+      "name": "Loop Over Items",
+      "type": "n8n-nodes-base.splitInBatches",
+      "typeVersion": 3,
+      "position": [
+        -64,
+        1680
+      ]
+    },
+    {
+      "parameters": {
+        "amount": 4
+      },
+      "id": "b3184064-82d1-4f46-817e-6583f619058b",
+      "name": "Wait",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        144,
+        1680
+      ],
+      "webhookId": "0077cf01-ddf9-4b2b-80d1-604b202c3170"
+    },
+    {
+      "parameters": {
+        "url": "={{ $('Loop Over Items').item.json.url }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "User-Agent",
+              "value": "Mozilla/5.0 (compatible; WatchtowerBot/1.0)"
+            }
+          ]
+        },
+        "options": {
+          "response": {
+            "response": {
+              "responseFormat": "text"
+            }
+          },
+          "timeout": 20000
+        }
+      },
+      "id": "4d2a35de-50a2-4045-afd0-360248e28f37",
+      "name": "HTTP Request",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        368,
+        1680
+      ]
+    },
+    {
+      "parameters": {
+        "html": "={{ $json.data }}",
+        "options": {
+          "ignore": "script, style, nav, footer, iframe, svg"
+        }
+      },
+      "id": "e33e4699-e820-4986-b79f-53fadca8f8b5",
+      "name": "Markdown",
+      "type": "n8n-nodes-base.markdown",
+      "typeVersion": 1,
+      "position": [
+        592,
+        1680
+      ]
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "1Tx3XmnPbLxNlCgs9_eWz9-wqr7bo9RFn6qy8Z6CeyfM",
+          "mode": "list",
+          "cachedResultName": "Watchtower",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1Tx3XmnPbLxNlCgs9_eWz9-wqr7bo9RFn6qy8Z6CeyfM/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 707716211,
+          "mode": "list",
+          "cachedResultName": "watched_target",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1Tx3XmnPbLxNlCgs9_eWz9-wqr7bo9RFn6qy8Z6CeyfM/edit#gid=707716211"
+        },
+        "options": {}
+      },
+      "id": "5ae2f518-e159-42a7-a7e0-cec8c99da460",
+      "name": "Get Active Targets1",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        -288,
+        1680
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "kRcYBUesFEiXSyTl",
+          "name": "TEST"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "1Tx3XmnPbLxNlCgs9_eWz9-wqr7bo9RFn6qy8Z6CeyfM",
+          "mode": "list",
+          "cachedResultName": "Watchtower",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1Tx3XmnPbLxNlCgs9_eWz9-wqr7bo9RFn6qy8Z6CeyfM/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "snapshots",
+          "mode": "name"
+        },
+        "filtersUI": {
+          "values": [
+            {
+              "lookupColumn": "target_id",
+              "lookupValue": "={{ $('Loop Over Items').item.json.id }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "b971edf9-38f2-44a5-a3da-68246932fc71",
+      "name": "Get Previous Snapshots1",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        816,
+        1680
+      ],
+      "alwaysOutputData": true,
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "kRcYBUesFEiXSyTl",
+          "name": "TEST"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// Pure-JS SHA-256 & ID generator (no 'crypto' module required)\nfunction sha256(str) {\n  const bytes = [];\n  for (let i = 0; i < str.length; i++) {\n    const c = str.charCodeAt(i);\n    if (c < 0x80) {\n      bytes.push(c);\n    } else if (c < 0x800) {\n      bytes.push(0xc0 | (c >> 6), 0x80 | (c & 0x3f));\n    } else if (c >= 0xd800 && c <= 0xdbff && i + 1 < str.length) {\n      const c2 = str.charCodeAt(++i);\n      const cp = 0x10000 + (((c & 0x3ff) << 10) | (c2 & 0x3ff));\n      bytes.push(0xf0 | (cp >> 18), 0x80 | ((cp >> 12) & 0x3f), 0x80 | ((cp >> 6) & 0x3f), 0x80 | (cp & 0x3f));\n    } else {\n      bytes.push(0xe0 | (c >> 12), 0x80 | ((c >> 6) & 0x3f), 0x80 | (c & 0x3f));\n    }\n  }\n\n  const bitLen = bytes.length * 8;\n  const words = [];\n  for (let i = 0; i < bytes.length; i++) {\n    words[i >> 2] |= bytes[i] << (24 - (i % 4) * 8);\n  }\n  words[bitLen >> 5] |= 0x80 << (24 - (bitLen % 32));\n  words[(((bitLen + 64) >> 9) << 4) + 15] = bitLen;\n\n  const K = [\n    0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5,\n    0xd807aa98, 0x12835b01, 0x243185be, 0x550c7dc3, 0x72be5d74, 0x80deb1fe, 0x9bdc06a7, 0xc19bf174,\n    0xe49b69c1, 0xefbe4786, 0x0fc19dc6, 0x240ca1cc, 0x2de92c6f, 0x4a7484aa, 0x5cb0a9dc, 0x76f988da,\n    0x983e5152, 0xa831c66d, 0xb00327c8, 0xbf597fc7, 0xc6e00bf3, 0xd5a79147, 0x06ca6351, 0x14292967,\n    0x27b70a85, 0x2e1b2138, 0x4d2c6dfc, 0x53380d13, 0x650a7354, 0x766a0abb, 0x81c2c92e, 0x92722c85,\n    0xa2bfe8a1, 0xa81a664b, 0xc24b8b70, 0xc76c51a3, 0xd192e819, 0xd6990624, 0xf40e3585, 0x106aa070,\n    0x19a4c116, 0x1e376c08, 0x2748774c, 0x34b0bcb5, 0x391c0cb3, 0x4ed8aa4a, 0x5b9cca4f, 0x682e6ff3,\n    0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208, 0x90befffa, 0xa4506ceb, 0xbef9a3f7, 0xc67178f2\n  ];\n  const H = [\n    0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a,\n    0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19\n  ];\n\n  const rotr = (x, n) => (x >>> n) | (x << (32 - n));\n  const w = new Array(64);\n\n  for (let i = 0; i < words.length; i += 16) {\n    let [a, b, c, d, e, f, g, h] = H;\n    for (let t = 0; t < 64; t++) {\n      if (t < 16) {\n        w[t] = words[i + t] | 0;\n      } else {\n        const s0 = rotr(w[t - 15], 7) ^ rotr(w[t - 15], 18) ^ (w[t - 15] >>> 3);\n        const s1 = rotr(w[t - 2], 17) ^ rotr(w[t - 2], 19) ^ (w[t - 2] >>> 10);\n        w[t] = (w[t - 16] + s0 + w[t - 7] + s1) | 0;\n      }\n      const S1 = rotr(e, 6) ^ rotr(e, 11) ^ rotr(e, 25);\n      const ch = (e & f) ^ (~e & g);\n      const temp1 = (h + S1 + ch + K[t] + w[t]) | 0;\n      const S0 = rotr(a, 2) ^ rotr(a, 13) ^ rotr(a, 22);\n      const maj = (a & b) ^ (a & c) ^ (b & c);\n      const temp2 = (S0 + maj) | 0;\n\n      h = g; g = f; f = e; e = (d + temp1) | 0;\n      d = c; c = b; b = a; a = (temp1 + temp2) | 0;\n    }\n    H[0] = (H[0] + a) | 0; H[1] = (H[1] + b) | 0;\n    H[2] = (H[2] + c) | 0; H[3] = (H[3] + d) | 0;\n    H[4] = (H[4] + e) | 0; H[5] = (H[5] + f) | 0;\n    H[6] = (H[6] + g) | 0; H[7] = (H[7] + h) | 0;\n  }\n\n  return H.map(v => (v >>> 0).toString(16).padStart(8, '0')).join('');\n}\n\nconst uid = () => `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;\n\n// Cap at 45,000 chars to stay safely below Google Sheets' 50,000-char cell limit\nconst rawMarkdown = $('Markdown').item.json.data || '';\nconst newMarkdown = rawMarkdown.slice(0, 45000);\nconst newHash = sha256(newMarkdown);\n\nconst snapshotId = uid();\nconst eventId = uid();\nconst capturedAt = new Date().toISOString();\n\n// Filter out empty object emitted when \"Always Output Data\" triggers on first run\nconst rows = $input.all()\n  .map(item => item.json)\n  .filter(row => row && row.id);\n\n// First-time baseline run\nif (rows.length === 0) {\n  return [{\n    json: {\n      has_changed: false,\n      is_baseline: true,\n      snapshotId,\n      eventId,\n      capturedAt,\n      prevSnapshotId: '',\n      newHash,\n      newMarkdown\n    }\n  }];\n}\n\n// Sort newest first by captured_at\nrows.sort((a, b) => new Date(b.captured_at) - new Date(a.captured_at));\nconst latest = rows[0];\n\n// Fast exit if page is identical\nif (newHash === latest.content_hash) {\n  return [{\n    json: {\n      has_changed: false,\n      is_baseline: false,\n      snapshotId,\n      eventId,\n      capturedAt,\n      prevSnapshotId: latest.id,\n      newHash\n    }\n  }];\n}\n\n// Compute line-level additions and removals\nconst oldLines = new Set(String(latest.normalized_markdown || '').split('\\n').map(l => l.trim()).filter(Boolean));\nconst newLines = newMarkdown.split('\\n').map(l => l.trim()).filter(Boolean);\nconst newSet = new Set(newLines);\n\nconst added = newLines.filter(line => !oldLines.has(line)).map(l => `+ ${l}`);\nconst removed = [...oldLines].filter(line => !newSet.has(line)).map(l => `- ${l}`);\n\nconst diffText = [...removed, ...added].join('\\n').slice(0, 12000);\n\nreturn [{\n  json: {\n    has_changed: diffText.length > 0,\n    is_baseline: false,\n    snapshotId,\n    eventId,\n    capturedAt,\n    prevSnapshotId: latest.id,\n    newHash,\n    newMarkdown,\n    diff_text: diffText\n  }\n}];"
+      },
+      "id": "b94ca00c-a078-4c85-9f6e-39c2c0ea2ca5",
+      "name": "Compute Diff1",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1024,
+        1680
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 1
+          },
+          "conditions": [
+            {
+              "id": "cond-save-snapshot",
+              "leftValue": "={{ $json.has_changed || $json.is_baseline }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "b3ce6335-3fa2-4bf5-83ab-527c1fb9b7ff",
+      "name": "If Changed or Baseline1",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        1248,
+        1680
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "1Tx3XmnPbLxNlCgs9_eWz9-wqr7bo9RFn6qy8Z6CeyfM",
+          "mode": "list",
+          "cachedResultName": "Watchtower",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1Tx3XmnPbLxNlCgs9_eWz9-wqr7bo9RFn6qy8Z6CeyfM/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "snapshots",
+          "mode": "name"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "id": "={{ $('Compute Diff1').item.json.snapshotId }}",
+            "target_id": "={{ $('Loop Over Items').item.json.id }}",
+            "content_hash": "={{ $('Compute Diff1').item.json.newHash }}",
+            "normalized_markdown": "={{ $('Compute Diff1').item.json.newMarkdown }}",
+            "captured_at": "={{ $('Compute Diff1').item.json.capturedAt }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "id",
+              "displayName": "id",
+              "required": false,
+              "defaultMatch": true,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "target_id",
+              "displayName": "target_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "content_hash",
+              "displayName": "content_hash",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "normalized_markdown",
+              "displayName": "normalized_markdown",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "captured_at",
+              "displayName": "captured_at",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "id": "8930fac5-edbe-4926-9a6c-280846b114a8",
+      "name": "Save Snapshot1",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        1472,
+        1568
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "kRcYBUesFEiXSyTl",
+          "name": "TEST"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 1
+          },
+          "conditions": [
+            {
+              "id": "cond-not-baseline",
+              "leftValue": "={{ $('Compute Diff1').item.json.is_baseline }}",
+              "rightValue": false,
+              "operator": {
+                "type": "boolean",
+                "operation": "false",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "60d9fe87-a63a-4512-8962-5ead5603dfb1",
+      "name": "If Not Baseline1",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        1696,
+        1568
+      ]
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=You are a competitive intelligence analyst. Analyze this webpage diff for {{ $('Loop Over Items').item.json.competitor_name }} ({{ $('Loop Over Items').item.json.page_type }} page: {{ $('Loop Over Items').item.json.url }}).\nIgnore minor formatting, cookie notices, or copyright year updates (score those 1-3 as 'noise').\nFlag price drops, tier restructuring, new SKU/feature launches, or strategic hiring spikes (score 8-10).\n\nDIFF:\n{{ $('Compute Diff1').item.json.diff_text }}",
+        "hasOutputParser": true
+      },
+      "id": "553cac55-4733-44ac-a6cc-857ea85e178f",
+      "name": "Basic LLM Chain1",
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.4,
+      "position": [
+        1936,
+        1488
+      ]
+    },
+    {
+      "parameters": {
+        "schemaType": "manual",
+        "inputSchema": "{\n  \"type\": \"object\",\n  \"properties\": {\n    \"category\": { \"type\": \"string\", \"enum\": [\"pricing\", \"product\", \"hiring\", \"positioning\", \"noise\"] },\n    \"severity\": { \"type\": \"number\", \"minimum\": 1, \"maximum\": 10 },\n    \"headline\": { \"type\": \"string\" },\n    \"what_changed\": { \"type\": \"string\" },\n    \"why_it_matters\": { \"type\": \"string\" },\n    \"recommended_action\": { \"type\": \"string\" }\n  },\n  \"required\": [\"category\", \"severity\", \"headline\", \"what_changed\", \"why_it_matters\", \"recommended_action\"]\n}"
+      },
+      "id": "6d8b3d14-fb4b-4712-9120-d5566edcdcda",
+      "name": "Structured Output Parser1",
+      "type": "@n8n/n8n-nodes-langchain.outputParserStructured",
+      "typeVersion": 1.2,
+      "position": [
+        2096,
+        1712
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "1Tx3XmnPbLxNlCgs9_eWz9-wqr7bo9RFn6qy8Z6CeyfM",
+          "mode": "list",
+          "cachedResultName": "Watchtower",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1Tx3XmnPbLxNlCgs9_eWz9-wqr7bo9RFn6qy8Z6CeyfM/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "change_events",
+          "mode": "name"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "id": "={{ $('Compute Diff1').item.json.eventId }}",
+            "target_id": "={{ $('Loop Over Items').item.json.id }}",
+            "prev_snapshot_id": "={{ $('Compute Diff1').item.json.prevSnapshotId }}",
+            "curr_snapshot_id": "={{ $('Compute Diff1').item.json.snapshotId }}",
+            "raw_diff": "={{ $('Compute Diff1').item.json.diff_text }}",
+            "category": "={{ $json.output.category }}",
+            "severity": "={{ $json.output.severity }}",
+            "headline": "={{ $json.output.headline }}",
+            "why_it_matters": "={{ $json.output.why_it_matters }}",
+            "recommended_action": "={{ $json.output.recommended_action }}",
+            "alert_status": "pending",
+            "created_at": "={{ $('Compute Diff1').item.json.capturedAt }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "id",
+              "displayName": "id",
+              "required": false,
+              "defaultMatch": true,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "target_id",
+              "displayName": "target_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "prev_snapshot_id",
+              "displayName": "prev_snapshot_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "curr_snapshot_id",
+              "displayName": "curr_snapshot_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "raw_diff",
+              "displayName": "raw_diff",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "category",
+              "displayName": "category",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "severity",
+              "displayName": "severity",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "headline",
+              "displayName": "headline",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "why_it_matters",
+              "displayName": "why_it_matters",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "recommended_action",
+              "displayName": "recommended_action",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "alert_status",
+              "displayName": "alert_status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "created_at",
+              "displayName": "created_at",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "id": "6b00094c-a67e-496a-aec7-45a3ee338e0a",
+      "name": "Log Change Event1",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        2272,
+        1488
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "kRcYBUesFEiXSyTl",
+          "name": "TEST"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 1
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $('Basic LLM Chain1').item.json.output.severity }}",
+                    "rightValue": 8,
+                    "operator": {
+                      "type": "number",
+                      "operation": "gte"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "Instant Alert"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 1
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $('Basic LLM Chain1').item.json.output.severity }}",
+                    "rightValue": 4,
+                    "operator": {
+                      "type": "number",
+                      "operation": "gte"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "Weekly Brief"
+            }
+          ]
+        },
+        "options": {
+          "fallbackOutput": "extra"
+        }
+      },
+      "id": "83a0fa86-ee88-4f4d-8c4d-3cfba6c918b7",
+      "name": "Route by Severity1",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3,
+      "position": [
+        2496,
+        1488
+      ]
+    },
+    {
+      "parameters": {
+        "sendTo": "kaustubhnikam2710@gmail.com",
+        "subject": "=🚨 Competitor Alert [{{ $('Basic LLM Chain1').item.json.output.severity }}/10]: {{ $('Loop Over Items').item.json.competitor_name }} — {{ $('Basic LLM Chain1').item.json.output.headline }}",
+        "message": "=<h2>🚨 Instant Competitor Alert: {{ $('Loop Over Items').item.json.competitor_name }}</h2><p><strong>{{ $('Basic LLM Chain1').item.json.output.headline }}</strong> (Severity: {{ $('Basic LLM Chain1').item.json.output.severity }}/10)</p><ul><li><strong>Category:</strong> {{ $('Basic LLM Chain1').item.json.output.category }}</li><li><strong>What changed:</strong> {{ $('Basic LLM Chain1').item.json.output.what_changed }}</li><li><strong>Why it matters:</strong> {{ $('Basic LLM Chain1').item.json.output.why_it_matters }}</li><li><strong>Suggested move:</strong> {{ $('Basic LLM Chain1').item.json.output.recommended_action }}</li><li><strong>Source URL:</strong> <a href=\"{{ $('Loop Over Items').item.json.url }}\">{{ $('Loop Over Items').item.json.url }}</a></li></ul>",
+        "options": {
+          "appendAttribution": false
+        }
+      },
+      "id": "395a1d65-d081-41f0-8923-eab7e273c4be",
+      "name": "Send Instant Alert1",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.1,
+      "position": [
+        2736,
+        1344
+      ],
+      "webhookId": "5c19d3ea-c295-4f82-a9c8-f6535066b98d",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "FQhM33z1nX1iwAwr",
+          "name": "TEST"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "documentId": {
+          "__rl": true,
+          "value": "1Tx3XmnPbLxNlCgs9_eWz9-wqr7bo9RFn6qy8Z6CeyfM",
+          "mode": "list",
+          "cachedResultName": "Watchtower",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1Tx3XmnPbLxNlCgs9_eWz9-wqr7bo9RFn6qy8Z6CeyfM/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "change_events",
+          "mode": "name"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "id": "={{ $('Compute Diff1').item.json.eventId }}",
+            "alert_status": "instant_sent"
+          },
+          "matchingColumns": [
+            "id"
+          ],
+          "schema": [
+            {
+              "id": "id",
+              "displayName": "id",
+              "required": false,
+              "defaultMatch": true,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "target_id",
+              "displayName": "target_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "prev_snapshot_id",
+              "displayName": "prev_snapshot_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "curr_snapshot_id",
+              "displayName": "curr_snapshot_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "raw_diff",
+              "displayName": "raw_diff",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "category",
+              "displayName": "category",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "severity",
+              "displayName": "severity",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "headline",
+              "displayName": "headline",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "why_it_matters",
+              "displayName": "why_it_matters",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "recommended_action",
+              "displayName": "recommended_action",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "alert_status",
+              "displayName": "alert_status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "created_at",
+              "displayName": "created_at",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "row_number",
+              "displayName": "row_number",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true,
+              "readOnly": true,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "id": "b0b0e955-eb35-4cf6-a339-c70cc477b37b",
+      "name": "Mark Instant Sent1",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        2944,
+        1344
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "kRcYBUesFEiXSyTl",
+          "name": "TEST"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "documentId": {
+          "__rl": true,
+          "value": "1Tx3XmnPbLxNlCgs9_eWz9-wqr7bo9RFn6qy8Z6CeyfM",
+          "mode": "list",
+          "cachedResultName": "Watchtower",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1Tx3XmnPbLxNlCgs9_eWz9-wqr7bo9RFn6qy8Z6CeyfM/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "change_events",
+          "mode": "name"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "id": "={{ $('Compute Diff1').item.json.eventId }}",
+            "alert_status": "queued_weekly"
+          },
+          "matchingColumns": [
+            "id"
+          ],
+          "schema": [
+            {
+              "id": "id",
+              "displayName": "id",
+              "required": false,
+              "defaultMatch": true,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "target_id",
+              "displayName": "target_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "prev_snapshot_id",
+              "displayName": "prev_snapshot_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "curr_snapshot_id",
+              "displayName": "curr_snapshot_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "raw_diff",
+              "displayName": "raw_diff",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "category",
+              "displayName": "category",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "severity",
+              "displayName": "severity",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "headline",
+              "displayName": "headline",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "why_it_matters",
+              "displayName": "why_it_matters",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "recommended_action",
+              "displayName": "recommended_action",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "alert_status",
+              "displayName": "alert_status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "created_at",
+              "displayName": "created_at",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "row_number",
+              "displayName": "row_number",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true,
+              "readOnly": true,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "id": "1492cc58-ab4b-4320-a193-341b492fa687",
+      "name": "Mark Weekly Brief1",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        2736,
+        1504
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "kRcYBUesFEiXSyTl",
+          "name": "TEST"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "documentId": {
+          "__rl": true,
+          "value": "1Tx3XmnPbLxNlCgs9_eWz9-wqr7bo9RFn6qy8Z6CeyfM",
+          "mode": "list",
+          "cachedResultName": "Watchtower",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1Tx3XmnPbLxNlCgs9_eWz9-wqr7bo9RFn6qy8Z6CeyfM/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "change_events",
+          "mode": "name"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "id": "={{ $('Compute Diff1').item.json.eventId }}",
+            "alert_status": "ignored"
+          },
+          "matchingColumns": [
+            "id"
+          ],
+          "schema": [
+            {
+              "id": "id",
+              "displayName": "id",
+              "required": false,
+              "defaultMatch": true,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "target_id",
+              "displayName": "target_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "prev_snapshot_id",
+              "displayName": "prev_snapshot_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "curr_snapshot_id",
+              "displayName": "curr_snapshot_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "raw_diff",
+              "displayName": "raw_diff",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "category",
+              "displayName": "category",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "severity",
+              "displayName": "severity",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "headline",
+              "displayName": "headline",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "why_it_matters",
+              "displayName": "why_it_matters",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "recommended_action",
+              "displayName": "recommended_action",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "alert_status",
+              "displayName": "alert_status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "created_at",
+              "displayName": "created_at",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "row_number",
+              "displayName": "row_number",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true,
+              "readOnly": true,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "id": "8a1bcac0-7a2f-4eb7-bd76-33ba687182e8",
+      "name": "Mark Ignored1",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        2736,
+        1664
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "kRcYBUesFEiXSyTl",
+          "name": "TEST"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "model": "llama3.1:latest",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmOllama",
+      "typeVersion": 1,
+      "position": [
+        1824,
+        1696
+      ],
+      "id": "233e3b03-8109-4f2d-8929-0e58f1614828",
+      "name": "Ollama Model",
+      "credentials": {
+        "ollamaApi": {
+          "id": "lEPswd5nv05WrIcp",
+          "name": "Ollama account 2"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Schedule Trigger": {
+      "main": [
+        [
+          {
+            "node": "Get Active Targets1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Loop Over Items": {
+      "main": [
+        [],
+        [
+          {
+            "node": "Wait",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait": {
+      "main": [
+        [
+          {
+            "node": "HTTP Request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP Request": {
+      "main": [
+        [
+          {
+            "node": "Markdown",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Markdown": {
+      "main": [
+        [
+          {
+            "node": "Get Previous Snapshots1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Active Targets1": {
+      "main": [
+        [
+          {
+            "node": "Loop Over Items",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Previous Snapshots1": {
+      "main": [
+        [
+          {
+            "node": "Compute Diff1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Compute Diff1": {
+      "main": [
+        [
+          {
+            "node": "If Changed or Baseline1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If Changed or Baseline1": {
+      "main": [
+        [
+          {
+            "node": "Save Snapshot1",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Loop Over Items",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Save Snapshot1": {
+      "main": [
+        [
+          {
+            "node": "If Not Baseline1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If Not Baseline1": {
+      "main": [
+        [
+          {
+            "node": "Basic LLM Chain1",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Loop Over Items",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Basic LLM Chain1": {
+      "main": [
+        [
+          {
+            "node": "Log Change Event1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Structured Output Parser1": {
+      "ai_outputParser": [
+        [
+          {
+            "node": "Basic LLM Chain1",
+            "type": "ai_outputParser",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Log Change Event1": {
+      "main": [
+        [
+          {
+            "node": "Route by Severity1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Route by Severity1": {
+      "main": [
+        [
+          {
+            "node": "Send Instant Alert1",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Mark Weekly Brief1",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Mark Ignored1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send Instant Alert1": {
+      "main": [
+        [
+          {
+            "node": "Mark Instant Sent1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Mark Instant Sent1": {
+      "main": [
+        [
+          {
+            "node": "Loop Over Items",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Mark Weekly Brief1": {
+      "main": [
+        [
+          {
+            "node": "Loop Over Items",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Mark Ignored1": {
+      "main": [
+        [
+          {
+            "node": "Loop Over Items",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ollama Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Basic LLM Chain1",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "availableInMCP": true
+  },
+  "versionId": "fc69d2e2-2e35-4a55-b613-86278ff3807c",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "52f60827830c685e692e7ac1a41f92d4b090b0b114e6156a09cdf67688370a0d"
+  },
+  "nodeGroups": [],
+  "id": "fsuMs5tv1d6fsYXq",
+  "tags": []
+}

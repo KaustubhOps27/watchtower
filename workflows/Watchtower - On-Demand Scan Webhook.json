@@ -1,0 +1,324 @@
+{
+  "name": "Watchtower - On-Demand Scan Webhook",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "watchtower-scan",
+        "responseMode": "responseNode",
+        "options": {
+          "allowedOrigins": "*"
+        }
+      },
+      "id": "5c15fec8-f97c-4812-9db0-4fd96fb51b99",
+      "name": "Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        -592,
+        0
+      ],
+      "webhookId": "cc35049e-95cc-45ef-b33d-66e00c79082e"
+    },
+    {
+      "parameters": {
+        "url": "={{ $json.body.url }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "User-Agent",
+              "value": "Mozilla/5.0 (compatible; WatchtowerBot/1.0)"
+            }
+          ]
+        },
+        "options": {
+          "response": {
+            "response": {
+              "responseFormat": "text"
+            }
+          },
+          "timeout": 30000
+        }
+      },
+      "id": "12be3664-f441-418a-aa7e-c1b4d8b49348",
+      "name": "Fetch Target Page",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        -352,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const webhookBody = $('Webhook').first().json.body || {};\nconst rawHtml = String($input.first().json.data || '');\n\nconst cleaned = rawHtml\n  .replace(/<script[\\s\\S]*?<\\/script>/gi, ' ')\n  .replace(/<style[\\s\\S]*?<\\/style>/gi, ' ')\n  .replace(/<(nav|footer|header|svg|noscript)[\\s\\S]*?<\\/\\1>/gi, ' ')\n  .replace(/<[^>]+>/g, ' ')\n  .replace(/&nbsp;/g, ' ')\n  .replace(/&amp;/g, '&')\n  .replace(/\\s+/g, ' ')\n  .trim()\n  .slice(0, 6000);\n\nreturn [{\n  json: {\n    competitor_name: webhookBody.competitor_name || 'Target',\n    url: webhookBody.url || '',\n    page_type: webhookBody.page_type || 'pricing',\n    cleaned_text: cleaned\n  }\n}];"
+      },
+      "id": "c426c2f7-7c3c-4991-b8ec-15b0626702a4",
+      "name": "Clean Page Text",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -112,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const meta = $('Clean Page Text').first().json;\nconst item = $input.first().json || {};\nconst rawContent = item.text ?? item.output ?? item.response ?? item.message?.content ?? '{}';\n\nlet parsed = {};\nif (rawContent && typeof rawContent === 'object') {\n  parsed = rawContent;\n} else {\n  const cleanedJson = String(rawContent)\n    .replace(/^[\\s\\S]*?```(?:json)?\\s*/i, '')\n    .replace(/\\s*```[\\s\\S]*$/i, '')\n    .trim();\n  try {\n    parsed = JSON.parse(cleanedJson);\n  } catch {\n    const match = String(rawContent).match(/\\{[\\s\\S]*\\}/);\n    if (match) {\n      try {\n        parsed = JSON.parse(match[0]);\n      } catch {\n        parsed = {};\n      }\n    }\n  }\n}\n\nif (parsed && typeof parsed.output === 'object' && parsed.output !== null) {\n  parsed = parsed.output;\n}\n\nconst diffLines = Array.isArray(parsed.diff_lines)\n  ? parsed.diff_lines.map(String).filter(Boolean)\n  : typeof parsed.diff_lines === 'string' && parsed.diff_lines.trim()\n    ? parsed.diff_lines.split('\\n').map((line) => line.trim()).filter(Boolean)\n    : undefined;\n\nconst rawCategory = String(parsed.category || meta.page_type || 'Product').trim();\nconst category = rawCategory.charAt(0).toUpperCase() + rawCategory.slice(1);\n\nreturn [\n  {\n    json: {\n      competitor_name: meta.competitor_name,\n      url: meta.url,\n      page_type: meta.page_type,\n      category,\n      severity: Math.min(10, Math.max(1, Number(parsed.severity) || 6)),\n      headline: String(parsed.headline || `${meta.competitor_name} baseline scan complete`),\n      what_changed: String(parsed.what_changed || 'Captured current page structure and pricing tiers.'),\n      why_it_matters: String(parsed.why_it_matters || 'Establishes a baseline snapshot for future diff alerts.'),\n      recommended_action: String(parsed.recommended_action || 'Monitor this endpoint on the 6-hour schedule.'),\n      diff_lines: diffLines,\n    },\n  },\n];"
+      },
+      "id": "f8dfdb8f-71ea-488d-bae4-36778ec41509",
+      "name": "Format Card Payload",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        368,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "id": "e56706a3-8146-412c-94a3-8fcdaf388c96",
+      "name": "Respond to Webhook",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        608,
+        -16
+      ]
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Analyze this competitor webpage and return ONLY a valid JSON object with these exact keys: category (pricing, product, positioning, hiring, or content), severity (integer 1-10), headline (5-8 word summary), what_changed (1 concrete sentence on current pricing or claims), why_it_matters (1 concrete sentence on competitive impact), recommended_action (1 concrete next step), and diff_lines (array of 2-3 short strings prefixed with +).\n\nCompetitor: {{ $json.competitor_name }}\nURL: {{ $json.url }}\nPage Type: {{ $json.page_type }}\n\nContent:\n{{ $json.cleaned_text }}",
+        "messages": {
+          "messageValues": []
+        },
+        "batching": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.9,
+      "position": [
+        48,
+        16
+      ],
+      "id": "f292f118-89c3-4c17-bbdf-dcc709a6a6c0",
+      "name": "Basic LLM Chain"
+    },
+    {
+      "parameters": {
+        "model": "llama3.1:latest",
+        "options": {
+          "temperature": 0,
+          "format": "json"
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatOllama",
+      "typeVersion": 1,
+      "position": [
+        -16,
+        224
+      ],
+      "id": "0dc06be1-fc85-4ccf-9c68-cb9de833611c",
+      "name": "Ollama Chat Model",
+      "credentials": {
+        "ollamaApi": {
+          "id": "lEPswd5nv05WrIcp",
+          "name": "Ollama account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "appendOrUpdate",
+        "documentId": {
+          "__rl": true,
+          "value": "1Tx3XmnPbLxNlCgs9_eWz9-wqr7bo9RFn6qy8Z6CeyfM",
+          "mode": "list",
+          "cachedResultName": "Watchtower",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1Tx3XmnPbLxNlCgs9_eWz9-wqr7bo9RFn6qy8Z6CeyfM/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 707716211,
+          "mode": "list",
+          "cachedResultName": "watched_target",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1Tx3XmnPbLxNlCgs9_eWz9-wqr7bo9RFn6qy8Z6CeyfM/edit#gid=707716211"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "competitor_name": "={{ $('Format Card Payload').first().json.competitor_name }}",
+            "url": "={{ $('Format Card Payload').first().json.url }}",
+            "page_type": "={{ $('Format Card Payload').first().json.page_type }}",
+            "is_active": "true"
+          },
+          "matchingColumns": [
+            "url"
+          ],
+          "schema": [
+            {
+              "id": "id",
+              "displayName": "id",
+              "required": false,
+              "defaultMatch": true,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "competitor_name",
+              "displayName": "competitor_name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "url",
+              "displayName": "url",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "page_type",
+              "displayName": "page_type",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "is_active",
+              "displayName": "is_active",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        592,
+        144
+      ],
+      "id": "847bbcd8-141a-4f90-8cde-b514e2dc20c3",
+      "name": "Append or update row in sheet",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "kRcYBUesFEiXSyTl",
+          "name": "TEST"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "Fetch Target Page",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch Target Page": {
+      "main": [
+        [
+          {
+            "node": "Clean Page Text",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Clean Page Text": {
+      "main": [
+        [
+          {
+            "node": "Basic LLM Chain",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Format Card Payload": {
+      "main": [
+        [
+          {
+            "node": "Append or update row in sheet",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Respond to Webhook",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Basic LLM Chain": {
+      "main": [
+        [
+          {
+            "node": "Format Card Payload",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ollama Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Basic LLM Chain",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Append or update row in sheet": {
+      "main": [
+        []
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "availableInMCP": true
+  },
+  "versionId": "4fa86e9a-7824-4181-abf3-6c8b8a4646d7",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "52f60827830c685e692e7ac1a41f92d4b090b0b114e6156a09cdf67688370a0d"
+  },
+  "nodeGroups": [],
+  "id": "WGcci2Ghbvj5aDhk",
+  "tags": []
+}
